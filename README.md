@@ -17,10 +17,11 @@ Developed as part of the **Digital Electronic Systems (SED)** engineering curric
 
 ## 🎯 Engineering Highlights & Implemented Features
 
-* **Direct Register Manipulation (Bare-Metal):** Configuration of Memory-Mapped I/O registers (`LPC_PINCON`, `LPC_GPIO`, `LPC_SC`, `LPC_TIM`) without third-party abstraction layers.
-* **NVIC Interrupt Vectoring & Priority Grouping:** Dual external interrupt service routines (`EINT0` and `EINT1`) with programmable edge polarity, interrupt pending flags, and priority arbitration via the Nested Vectored Interrupt Controller.
-* **Real-Time Periodic Scheduling (SysTick):** Interrupt-driven digital clock and stopwatch maintaining seconds and minutes, integrated with hardware external reset routines.
-* **Hardware Timers & PWM/Match Logic:** 32-bit Timer1 prescaler math, Match Register (`MR0`) threshold interrupts, and automated counter reset logic.
+* **Direct Register Manipulation (Bare-Metal):** Configuration of Memory-Mapped I/O registers (`LPC_PINCON`, `LPC_GPIO`, `LPC_SC`, `LPC_TIM`, `LPC_DAC`) without third-party abstraction layers.
+* **NVIC Interrupt Vectoring & Priority Grouping:** Multi-source external and timer interrupt service routines (`EINT0`–`EINT2`, `TIMER0`, `TIMER1`, `SysTick`) with programmable edge polarity, software debouncing, and priority arbitration via the Nested Vectored Interrupt Controller.
+* **Real-Time Periodic Scheduling & Multiplexing (SysTick):** Interrupt-driven digital clock, stopwatch, and 6-digit 7-segment display multiplexing with finite state machine (FSM) control.
+* **Hardware Timers & Dual-Match PWM:** 32-bit Timer0/Timer1 prescaler math, dual Match Register (`MR0`/`MR1`) PWM synthesis with GPIO duty-cycle selection, and automated counter reset logic.
+* **10-Bit Analog Waveform Synthesis (DAC):** Timer-paced Digital-to-Analog conversion (`P0.26`) generating sine, square, and sawtooth waveforms with real-time frequency and shape switching.
 * **Fast GPIO & Pin Multiplexing:** Bidirectional bitwise LED sequencers, pull-up/pull-down resistor control (`PINMODE`), and J-Link debug routines.
 
 ---
@@ -41,8 +42,14 @@ arm-cortex-embedded-systems/
 │   └── eint_priority_handlers.c # Dual EINT0/EINT1 with edge triggers, NVIC priority, and GPIO handshake
 ├── 04-systick-timer/
 │   └── systick_digital_clock.c  # Core SysTick periodic timer maintaining digital clock with EINT0 reset
-└── 05-hardware-timers/
-    └── timer_match_interrupt.c  # 32-bit Timer1 prescaler, Match Register 0, and interrupt routines
+├── 05-hardware-timers/
+│   ├── timer_match_interrupt.c  # 32-bit Timer1 prescaler, Match Register 0, and interrupt routines
+│   └── timer1_pwm_controller.c  # Dual-Match (MR0/MR1) hardware PWM with GPIO duty-cycle selection
+├── 06-dac-signal-generator/
+│   ├── dac_sawtooth_ramp.c      # 10-bit DAC sawtooth ramp generator on P0.26
+│   └── dac_waveform_synthesizer.c # Timer0 + EINT1/EINT2 multi-waveform DAC synthesizer
+└── 07-7seg-display-fsm/
+    └── systick_7seg_fsm.c       # 6-digit 7-segment multiplexed display, debouncing, and 2-state FSM
 ```
 
 ---
@@ -71,10 +78,19 @@ arm-cortex-embedded-systems/
 - Implemented real-time clock tracking `segundos` and `minutos` non-blocking state machine.
 - Asynchronous reset capability tied to external push-button interrupt (`EINT0_IRQHandler`).
 
-### 5. 32-Bit Hardware Timers (`05-hardware-timers`)
+### 5. 32-Bit Hardware Timers & Dual-Match PWM (`05-hardware-timers`)
 - Peripheral power control via System Control register (`LPC_SC->PCONP`).
-- Peripheral Clock selection (`PCLKSEL0`) to clock Timer1 at $CCLK / 2$.
-- Prescaler (`PR`) and Match Register (`MR0`) calculations for accurate frequency synthesis and interrupt generation via Match Control Register (`MCR`).
+- Peripheral Clock selection (`PCLKSEL0`) to clock Timer1 at $CCLK / 2$ (50 MHz).
+- Prescaler (`PR`) and dual Match Registers (`MR0`/`MR1`) for accurate frequency synthesis, interrupt-driven PWM duty-cycle control on `P1.29`, and selection via `P2.10`–`P2.11`.
+
+### 6. 10-Bit DAC Signal Generator (`06-dac-signal-generator`)
+- Pin function routing for `P0.26` (`AOUT` via `PINSEL1`) and `LPC_DAC->DACR` biasing (`DAC_BIAS`).
+- Lookup-table generation (50 samples) for sine, square, and sawtooth waveforms driven by `TIMER0_IRQHandler`.
+- Dynamic waveform selection (`EINT1` on `P2.11`) and hardware frequency scaling from 4-bit GPIO input (`P1.21`–`P1.24` via `EINT2` on `P2.12`) with NVIC preemption priorities (`TIMER0 > EINT1 > EINT2`).
+
+### 7. Multiplexed 7-Segment Display & FSM (`07-7seg-display-fsm`)
+- `SysTick` timebase at 0.25 ms (`4 kHz`) driving 6 common-anode 7-segment displays (`P0.4`–`P0.9` digit enable, `P2.0`–`P2.7` segment bus).
+- Software switch debouncing (`200` ticks) inside `EINT1`/`EINT2` handlers and 2-state finite state machine toggling between multiplexed text (`-PrEc-`) and countdown operation.
 
 ---
 
