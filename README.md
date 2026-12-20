@@ -20,7 +20,7 @@ Developed as part of the **Digital Electronic Systems (SED)** engineering curric
 * **Direct Register Manipulation (Bare-Metal):** Configuration of Memory-Mapped I/O registers (`LPC_PINCON`, `LPC_GPIO`, `LPC_SC`, `LPC_TIM`, `LPC_DAC`) without third-party abstraction layers.
 * **NVIC Interrupt Vectoring & Priority Grouping:** Multi-source external and timer interrupt service routines (`EINT0`–`EINT2`, `TIMER0`, `TIMER1`, `SysTick`) with programmable edge polarity, software debouncing, and priority arbitration via the Nested Vectored Interrupt Controller.
 * **Real-Time Periodic Scheduling & Multiplexing (SysTick):** Interrupt-driven digital clock, stopwatch, and 6-digit 7-segment display multiplexing with finite state machine (FSM) control.
-* **Hardware Timers & Dual-Match PWM:** 32-bit Timer0/Timer1 prescaler math, dual Match Register (`MR0`/`MR1`) PWM synthesis with GPIO duty-cycle selection, and automated counter reset logic.
+* **Hardware Timers & Dual-Match PWM:** 32-bit Timer0/Timer1/Timer2 prescaler math, multi-Match (`MR0`–`MR3`) state transitions, dual Match Register (`MR0`/`MR1`) PWM synthesis with GPIO duty-cycle selection, and low-power `__WFI()` idling.
 * **10-Bit Analog Waveform Synthesis (DAC):** Timer-paced Digital-to-Analog conversion (`P0.26`) generating sine, square, and sawtooth waveforms with real-time frequency and shape switching.
 * **Fast GPIO & Pin Multiplexing:** Bidirectional bitwise LED sequencers, pull-up/pull-down resistor control (`PINMODE`), and J-Link debug routines.
 
@@ -48,8 +48,10 @@ arm-cortex-embedded-systems/
 ├── 06-dac-signal-generator/
 │   ├── dac_sawtooth_ramp.c      # 10-bit DAC sawtooth ramp generator on P0.26
 │   └── dac_waveform_synthesizer.c # Timer0 + EINT1/EINT2 multi-waveform DAC synthesizer
-└── 07-7seg-display-fsm/
-    └── systick_7seg_fsm.c       # 6-digit 7-segment multiplexed display, debouncing, and 2-state FSM
+├── 07-7seg-display-fsm/
+│   └── systick_7seg_fsm.c       # 6-digit 7-segment multiplexed display, debouncing, and 2-state FSM
+└── 08-traffic-light-fsm/
+    └── pc2_traffic_controller.c # 6-state traffic & pedestrian intersection FSM with Timer1/Timer2 & EINT2/3
 ```
 
 ---
@@ -91,6 +93,12 @@ arm-cortex-embedded-systems/
 ### 7. Multiplexed 7-Segment Display & FSM (`07-7seg-display-fsm`)
 - `SysTick` timebase at 0.25 ms (`4 kHz`) driving 6 common-anode 7-segment displays (`P0.4`–`P0.9` digit enable, `P2.0`–`P2.7` segment bus).
 - Software switch debouncing (`200` ticks) inside `EINT1`/`EINT2` handlers and 2-state finite state machine toggling between multiplexed text (`-PrEc-`) and countdown operation.
+
+### 8. Intelligent Intersection & Pedestrian Traffic Controller (`08-traffic-light-fsm`)
+- 6-state finite state machine (`ESTADO0`–`ESTADO3`, `ESTADO0b`, `ESTADO2b`) orchestrating 6 traffic/pedestrian signals across Ports 0 and 1.
+- `TIMER1` configured with all four Match Registers (`MR0`–`MR3`) for state transition timing, dynamically extending cycles on pedestrian crossings.
+- `TIMER2` (`1 ms` tick) driving 6-digit 7-segment multiplexing (`E0-XX.X` countdown) and amber/green pedestrian blinking.
+- Preemptive NVIC prioritization (`TIMER1 > TIMER2 > EINT2 > EINT3`) for asynchronous pedestrian requests (`P2.12`–`P2.13`) with CPU sleep mode (`__WFI()`).
 
 ---
 
